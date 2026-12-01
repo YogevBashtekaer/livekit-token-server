@@ -59,19 +59,6 @@ select{background:#3b3b3b;color:white}
 </div>
 <p id="status">Connecting...</p>
 <div id="cameraButtons"></div>
-<div class="controls">
-<div class="control-group"><label for="qualitySelect">Quality</label>
-<select id="qualitySelect">
-<option value="LOW">Low</option><option value="MEDIUM">Medium</option>
-<option value="HIGH" selected>High</option><option value="ULTRA">Ultra</option>
-</select></div>
-<div class="control-group"><label for="fpsSelect">FPS</label>
-<select id="fpsSelect">
-<option value="15">15 FPS</option><option value="24">24 FPS</option>
-<option value="30" selected>30 FPS</option><option value="45">45 FPS</option>
-<option value="60">60 FPS</option>
-</select></div>
-</div>
 <div id="videoContainer"></div>
 <div class="controls" id="audioControls">
 <button id="npcMuteButton" type="button">Mute NPC / Unity Audio</button>
@@ -86,7 +73,6 @@ select{background:#3b3b3b;color:white}
 const API_BASE = "";
 let room = null;
 let selectedCamera = null;
-let selectedQuality = "HIGH";
 
 const cameraPublications = new Map();
 const cameraTracks = new Map();
@@ -105,8 +91,6 @@ const cameraButtons=document.getElementById("cameraButtons");
 const audioStatus=document.getElementById("audioStatus");
 const npcMuteButton=document.getElementById("npcMuteButton");
 const micMuteButton=document.getElementById("micMuteButton");
-const qualitySelect=document.getElementById("qualitySelect");
-const fpsSelect=document.getElementById("fpsSelect");
 
 async function loadSessions(){
     try{
@@ -145,8 +129,7 @@ async function openSimulation(session){
 }
 
 function resetStreamUI(){
-    selectedCamera=null;
-    selectedQuality=qualitySelect.value;
+    selectedCamera=null;   
     cameraPublications.clear();cameraTracks.clear();
     audioPublications.clear();audioTracks.clear();
     cameraButtons.innerHTML="";videoContainer.innerHTML="";
@@ -174,8 +157,7 @@ async function connectViewer(roomName){
         room.on(LivekitClient.RoomEvent.TrackSubscribed,(track,publication)=>{
             if(track.kind===LivekitClient.Track.Kind.Audio){displayAudioTrack(track,publication);return;}
             if(track.kind!==LivekitClient.Track.Kind.Video)return;
-            cameraTracks.set(publication.trackName,track);
-            if(publication.trackName===selectedCamera)applySelectedQuality(publication);
+            cameraTracks.set(publication.trackName,track);           
             displayCamera(track,publication);
         });
         room.on(LivekitClient.RoomEvent.TrackUnsubscribed,(track,publication)=>{
@@ -234,22 +216,10 @@ function selectCamera(name){
     const publication=cameraPublications.get(name);
     if(!publication)return;
     publication.setSubscribed(true);
-    const existing=cameraTracks.get(name);
-    if(existing){applySelectedQuality(publication);displayCamera(existing,publication);}
+    const existing=cameraTracks.get(name);  
 }
 
-function applySelectedQuality(publication){
-    if(!publication||!publication.isSubscribed)return;
-    if(selectedQuality==="ULTRA")publication.setVideoDimensions({width:1920,height:1080});
-    else publication.setVideoQuality(LivekitClient.VideoQuality[selectedQuality]);
-}
 
-function changeStreamQuality(quality){
-    selectedQuality=quality;
-    if(!selectedCamera)return;
-    const publication=cameraPublications.get(selectedCamera);
-    if(publication&&publication.isSubscribed)applySelectedQuality(publication);
-}
 
 function displayCamera(track,publication){
     if(publication.trackName!==selectedCamera)return;
@@ -294,18 +264,6 @@ function updateAudioControls(){
 }
 npcMuteButton.addEventListener("click",()=>{audioMuted.npc=!audioMuted.npc;updateAudioControls();});
 micMuteButton.addEventListener("click",()=>{audioMuted.microphone=!audioMuted.microphone;updateAudioControls();});
-qualitySelect.addEventListener("change",()=>changeStreamQuality(qualitySelect.value));
-
-fpsSelect.addEventListener("change",async()=>{
-    const fps=parseInt(fpsSelect.value,10);
-    if(!room||!room.localParticipant){console.error("Viewer is not connected!");return;}
-    const message={type:"SET_FPS",fps};
-    try{
-        await room.localParticipant.publishData(new TextEncoder().encode(JSON.stringify(message)),
-            {reliable:true,topic:"stream-control"});
-        console.log("FPS change request sent:",fps);
-    }catch(error){console.error("FPS request failed:",error);}
-});
 
 async function disconnectRoom(){
     if(room){const oldRoom=room;room=null;try{await oldRoom.disconnect();}catch(error){console.warn(error);}}
