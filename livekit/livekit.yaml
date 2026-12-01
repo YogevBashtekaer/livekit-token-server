@@ -4,5 +4,13 @@ rtc:
   port_range_start: 50000
   port_range_end: 60000
   use_external_ip: true
+
+room:
+  enabled_codecs:
+    - mime: audio/opus
+    - mime: video/vp8
+    - mime: video/h265
+    - mime: video/rtx
+
 keys:
   devkey: secret
